@@ -123,6 +123,7 @@ flowsint.example.com {
 
 When fronting with a reverse proxy, also bind the app port to localhost in `docker-compose.prod.yml` (`"127.0.0.1:5173:8080"`) so clients can only go through HTTPS.
 
+For a passive-only deployment with private HTTPS, see the [Flowsint hosting guide on Weeny Cloud](https://weeny.cloud/recipes/flowsint).
 
 ## What is it?
 
