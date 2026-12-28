@@ -2,7 +2,8 @@
 API key management service with Vault integration.
 """
 
-from typing import List, Optional
+import os
+from typing import TYPE_CHECKING, Any, List, Optional
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -12,13 +13,22 @@ from ..repositories import KeyRepository
 from .base import BaseService
 from .exceptions import DatabaseError, NotFoundError
 
+if TYPE_CHECKING:
+    from .vault_service import VaultService
+
 
 class keyService(BaseService):
     """
     Service for API key management with encryption via Vault.
     """
 
-    def __init__(self, db: Session, key_repo: KeyRepository, vault_service, **kwargs):
+    def __init__(
+        self,
+        db: Session,
+        key_repo: KeyRepository,
+        vault_service: "VaultService",
+        **kwargs: Any,
+    ):
         super().__init__(db, **kwargs)
         self._key_repo = key_repo
         self._vault_service = vault_service
@@ -55,7 +65,17 @@ class keyService(BaseService):
         return self._vault_service.get_secret(user_id, name_or_id)
 
     def chat_key_exist(self, user_id: UUID) -> bool:
-        return self._key_repo.chat_key_exist(user_id)
+        """Whether the AI chat can run for this user with the configured LLM_PROVIDER.
+
+        The chat services read the key from the vault as ``<PROVIDER>_API_KEY``,
+        so that is the key to look for. LiteLLM can also run on credentials the
+        server already has (provider env vars or a keyless proxy), so a configured
+        LLM_MODEL is enough there.
+        """
+        provider = os.environ.get("LLM_PROVIDER", "mistral").lower()
+        if provider == "litellm" and os.environ.get("LLM_MODEL"):
+            return True
+        return self._key_repo.chat_key_exist(user_id, [f"{provider.upper()}_API_KEY"])
 
 
 def create_key_service(db: Session) -> keyService:

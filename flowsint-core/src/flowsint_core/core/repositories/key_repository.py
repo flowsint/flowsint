@@ -8,7 +8,7 @@ from sqlalchemy import exists
 from ..models import Key
 from .base import BaseRepository
 
-CHAT_KEY_NAMES = ["MISTRAL_API_KEY"]
+CHAT_KEY_NAMES = ["MISTRAL_API_KEY"]  # default provider (LLM_PROVIDER unset)
 
 
 class KeyRepository(BaseRepository[Key]):
@@ -32,7 +32,12 @@ class KeyRepository(BaseRepository[Key]):
             .first()
         )
 
-    def chat_key_exist(self, owner_id: UUID) -> bool:
-        return self._db.query(
-            exists().where(Key.owner_id == owner_id, Key.name.in_(CHAT_KEY_NAMES))
-        ).scalar()
+    def chat_key_exist(
+        self, owner_id: UUID, key_names: Optional[List[str]] = None
+    ) -> bool:
+        names = key_names or CHAT_KEY_NAMES
+        return bool(
+            self._db.query(
+                exists().where(Key.owner_id == owner_id, Key.name.in_(names))
+            ).scalar()
+        )

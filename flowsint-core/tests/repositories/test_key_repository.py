@@ -55,3 +55,23 @@ class TestKeyRepository:
         db_session.commit()
 
         assert repo.get_by_id(key.id) is None
+
+    def test_chat_key_exist_defaults_to_mistral(self, db_session):
+        self._setup(db_session)
+        user = ProfileFactory()
+        KeyFactory(owner=user, name="MISTRAL_API_KEY")
+
+        repo = KeyRepository(db_session)
+
+        assert repo.chat_key_exist(user.id) is True
+        assert repo.chat_key_exist(ProfileFactory().id) is False
+
+    def test_chat_key_exist_for_given_key_names(self, db_session):
+        self._setup(db_session)
+        user = ProfileFactory()
+        KeyFactory(owner=user, name="OPENAI_API_KEY")
+
+        repo = KeyRepository(db_session)
+
+        assert repo.chat_key_exist(user.id, ["OPENAI_API_KEY"]) is True
+        assert repo.chat_key_exist(user.id) is False
