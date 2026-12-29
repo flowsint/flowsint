@@ -9,6 +9,7 @@ dependencies = [
     "flowsint-types",
     "flowsint-core",
     "sherlock-project>=0.15.0,<0.16.0",
+    "redis>=5.0,<6.0",
     "requests>=2.31,<3.0",
     "python-whois>=0.9.5,<0.10.0",
     "httpx>=0.28.0,<0.29.0",

@@ -91,6 +91,9 @@ Tools/APIs: DNS PTR (socket), [crt.sh JSON API](https://crt.sh/?output=json)
 **ip_to_infos**: Enrich IPs with geolocation and ISP data.
 Tools/APIs: [ip-api.com](https://ip-api.com/)
 
+**ip_to_tor**: Check IPv4 and IPv6 addresses against public relay and exit lists locally. A missing flag means unknown. Results include UTC lookup and list retrieval times.
+Tools/APIs: [Dan.me.uk Tor lists](https://www.dan.me.uk/tornodes), shared Redis cache (hourly refresh, flagged fallback up to 24 hours).
+
 **ip_to_asn**: Map IPs to their ASN.
 Tools/Pivots: AsnmapTool ([asnmap](https://github.com/projectdiscovery/asnmap))
 
