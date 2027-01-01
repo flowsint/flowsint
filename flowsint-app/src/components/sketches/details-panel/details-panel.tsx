@@ -307,9 +307,10 @@ const DetailsPanel = memo(() => {
   )
 
   const scheduleSave = useCallback(
-    (fd: FormData, ns: number) => pendingSave.schedule(() => {
-      if (node && useGraphStore.getState().getNode(node.id)) saveState(fd, ns)
-    }),
+    (fd: FormData, ns: number) =>
+      pendingSave.schedule(() => {
+        if (node && useGraphStore.getState().getNode(node.id)) saveState(fd, ns)
+      }),
     [pendingSave, saveState, node]
   )
 
