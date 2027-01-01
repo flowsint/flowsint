@@ -10,7 +10,8 @@ import {
 } from '@/components/ui/popover'
 import { memo, useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import { cn } from '@/lib/utils'
-import { FieldType, FormField, findActionItemByKey } from '@/lib/action-items'
+import { findActionItemByKey } from '@/lib/action-items'
+import { propertyRows } from './property-labels'
 import { Link2, MousePointer, ArrowDownLeft, X } from 'lucide-react'
 import { EnrichButton } from '../enrich-button'
 import NodeActions from '../graph/node/actions/node-actions'
@@ -215,12 +216,6 @@ const DetailsPanel = memo(() => {
 
   const { actionItems } = useActionItems()
   const currentNodeType = findActionItemByKey(node!.nodeType, actionItems)
-
-  const getNodePropertyType = (propertyName: string): FieldType | undefined => {
-    const field = currentNodeType?.fields.find((f: FormField) => f.name === propertyName)
-
-    return field?.type
-  }
 
   // Lazy initializers derive from `node` directly so the panel is
   // populated on mount too, not just on later node switches (see the
@@ -471,7 +466,7 @@ const DetailsPanel = memo(() => {
     )
   }
 
-  const propertiesFields = Object.entries(formData.nodeProperties)
+  const propertiesFields = propertyRows(formData.nodeProperties, currentNodeType?.fields)
   const metadataFields = Object.entries(formData.nodeMetadata).filter(([key]) => key !== 'notes')
 
   // ── Render ──────────────────────────────────────────────────────────────────
@@ -522,10 +517,10 @@ const DetailsPanel = memo(() => {
       <div className="flex-1 min-h-0 overflow-y-auto">
         <CollapsibleSection label="Properties" defaultOpen>
           {propertiesFields.length > 0 ? (
-            propertiesFields.map(([key, value]) => (
+            propertiesFields.map(({ key, value, label, type }) => (
               <PropertyRow
                 key={key}
-                label={key}
+                label={label}
                 copyValue={copyField(value)}
                 onRename={
                   // Event handlers only: the refs are never read during render
@@ -563,8 +558,8 @@ const DetailsPanel = memo(() => {
                     <span className="truncate">{new URL(value).hostname}</span>
                   </a>
                 ) : value && typeof value === 'object' && value.constructor === Object ? (
-                  <PopoverProperty label={key} property={value as object} />
-                ) : getNodePropertyType(key) === 'list' ? (
+                  <PopoverProperty label={label} property={value as object} />
+                ) : type === 'list' ? (
                   canEdit ? (
                     <TagsInput
                       value={(value as string[] | undefined) || []}
@@ -573,7 +568,7 @@ const DetailsPanel = memo(() => {
                       placeholder={
                         (value as string[] | undefined)?.length === 0
                           ? 'Empty'
-                          : `Enter ${key.toLowerCase()}`
+                          : `Enter ${label.toLowerCase()}`
                       }
                     />
                   ) : (
