@@ -24,7 +24,7 @@ import type { GraphNode, NodeProperties, NodeMetadata, NodeShape } from '@/types
 import { sketchService } from '@/api/sketch-service'
 import { toast } from 'sonner'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { queryKeys } from '@/api/query-keys'
+import { applyNodeSave, createPendingSave, type NodeSave } from './node-save'
 import IconPicker from '@/components/shared/icon-picker'
 import Relationships from './relationships'
 import NeighborsGraph from './neighbors'
@@ -206,7 +206,7 @@ StatusCodeBadge.displayName = 'StatusCodeBadge'
 // ── Main Component ────────────────────────────────────────────────────────────
 
 const DetailsPanel = memo(() => {
-  const { id: sketchId } = useParams({ strict: false })
+  const { id: sketchId, investigationId } = useParams({ strict: false })
   const { canEdit } = usePermissions()
   const nodesLength = useGraphStore((s) => s.nodesLength)
   const node = useGraphStore((s) => s.getCurrentNode())
@@ -267,41 +267,28 @@ const DetailsPanel = memo(() => {
   const queryClient = useQueryClient()
 
   const updateNodeMutation = useMutation({
-    mutationFn: async ({
-      sketchId,
-      body
-    }: {
-      sketchId: string
-      body: { nodeId: string; updates: Partial<GraphNode> }
-      removed: string[]
-    }) => sketchService.updateNode(sketchId, JSON.stringify(body)),
+    mutationFn: async ({ sketchId, body }: NodeSave) =>
+      sketchService.updateNode(sketchId, JSON.stringify(body)),
     onSuccess: (result, variables) => {
-      if (result.status === 'node updated' && node) {
-        const { nodeProperties } = variables.body.updates
-        updateNode(node.id, {
-          ...variables.body.updates,
-          ...(nodeProperties && {
-            nodeProperties: Object.fromEntries(
-              Object.entries(nodeProperties).filter(([key]) => !variables.removed.includes(key))
-            ) as NodeProperties
-          })
-        })
-        if (sketchId) {
-          queryClient.invalidateQueries({ queryKey: queryKeys.sketches.detail(sketchId) })
-          queryClient.invalidateQueries({ queryKey: queryKeys.sketches.graph(sketchId, sketchId) })
-        }
-      } else {
+      if (result.status !== 'node updated') {
         toast.error('Failed to update')
+        return
       }
+      applyNodeSave(variables, sketchId, updateNode, queryClient)
     },
     onError: () => toast.error('Failed to save')
   })
 
+  const [pendingSave] = useState(createPendingSave)
+  useLayoutEffect(() => pendingSave.flush, [pendingSave, sketchId, node?.id])
+
   const saveState = useCallback(
     (fd: FormData, ns: number, removed: Record<string, unknown> = {}) => {
       if (!node || !sketchId) return
+      pendingSave.cancel()
       const { notes, ...rest } = fd
       updateNodeMutation.mutate({
+        investigationId,
         sketchId,
         removed: Object.keys(removed),
         body: {
@@ -316,25 +303,14 @@ const DetailsPanel = memo(() => {
         }
       })
     },
-    [node, sketchId, updateNodeMutation]
+    [node, investigationId, sketchId, updateNodeMutation, pendingSave]
   )
 
-  // Debounced save (for notes and slider)
-  const pendingSaveRef = useRef<{ fd: FormData; ns: number } | null>(null)
-  const saveTimerRef = useRef<NodeJS.Timeout | null>(null)
-
   const scheduleSave = useCallback(
-    (fd: FormData, ns: number) => {
-      pendingSaveRef.current = { fd, ns }
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-      saveTimerRef.current = setTimeout(() => {
-        if (pendingSaveRef.current) {
-          saveState(pendingSaveRef.current.fd, pendingSaveRef.current.ns)
-          pendingSaveRef.current = null
-        }
-      }, 800)
-    },
-    [saveState]
+    (fd: FormData, ns: number) => pendingSave.schedule(() => {
+      if (node && useGraphStore.getState().getNode(node.id)) saveState(fd, ns)
+    }),
+    [pendingSave, saveState, node]
   )
 
   // Handlers — all use refs to avoid stale closures
@@ -381,8 +357,7 @@ const DetailsPanel = memo(() => {
     removed: Record<string, unknown> = {}
   ) => {
     // A pending debounced save holds the old properties and would bring a removed one back
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-    pendingSaveRef.current = null
+    pendingSave.cancel()
     const newFd = { ...formDataRef.current, nodeProperties }
     formDataRef.current = newFd
     setFormData(newFd)
