@@ -1,4 +1,5 @@
 import ipaddress
+from datetime import datetime
 from typing import Optional, Self
 
 from pydantic import Field, field_validator, model_validator
@@ -33,6 +34,14 @@ class Ip(FlowsintType):
         None, description="Internet Service Provider", title="ISP"
     )
 
+    is_tor: bool | None = Field(None, title="Listed Tor relay or exit")
+    is_tor_exit: bool | None = Field(None, title="Listed Tor exit")
+    tor_source: str | None = Field(None, title="Tor list provider")
+    tor_checked_at: datetime | None = Field(None, title="Tor lookup time")
+    tor_full_fetched_at: datetime | None = Field(None, title="Tor relay list fetched")
+    tor_exit_fetched_at: datetime | None = Field(None, title="Tor exit list fetched")
+    tor_stale: bool | None = Field(None, title="Using stale Tor data")
+
     @field_validator("address")
     @classmethod
     def validate_ip_address(cls, v: str) -> str:
@@ -49,7 +58,7 @@ class Ip(FlowsintType):
         return self
 
     @classmethod
-    def from_string(cls, line: str):
+    def from_string(cls, line: str) -> Self:
         """Parse an IP address from a raw string."""
         return cls(address=line.strip())
 
